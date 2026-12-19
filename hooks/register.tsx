@@ -19,12 +19,23 @@ function ring(pct: number) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="#8884" stroke-width="2.5"/><circle cx="8" cy="8" r="6" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="${((p / 100) * len).toFixed(2)} ${len.toFixed(2)}" transform="rotate(-90 8 8)"/></svg>`
 }
 
-async function refresh($: EngineInterface) {
-  const u = await $.session.usage()
+// Le seuil de compactage automatique, lu dans le détail du contexte
+// (estimation locale, sans requête) au démarrage et à chaque fin de réponse.
+let threshold: number | null = null
+
+async function refresh($: EngineInterface, withThreshold = false) {
+  const u = await $.session.usage(withThreshold || threshold === null ? { breakdown: 'summary' } : undefined)
+  const breakdown = u.context.breakdown
+
+  if (breakdown) {
+    threshold = breakdown.isAutoCompactEnabled ? breakdown.autoCompactThreshold ?? null : null
+  }
+
   const next: Conso = {
     tokens: u.context.tokens ?? null,
     window: u.context.window,
     percent: u.context.percent ?? null,
+    threshold,
     limits: u.rateLimits.map((r: SessionRateLimit) => ({ kind: r.kind, percentUsed: r.percentUsed, resetsAt: r.resetsAt })),
     usd: u.cost?.usd ?? null,
   }
@@ -47,7 +58,7 @@ export const register: Register = on => {
 
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
-    await refresh($)
+    await refresh($, true)
     return result
   })
 
@@ -60,7 +71,9 @@ export const register: Register = on => {
     const svg = 'Svg' in ui ? ui.Svg : null
 
     const items: { key: string; name: string; pct: number }[] = []
-    if (c.percent !== null) items.push({ key: 'ctx', name: c.tokens === null ? 'Contexte' : `Contexte (${k(c.tokens)}/${k(c.window)})`, pct: c.percent })
+    // Le contexte se compte par rapport au seuil de compactage quand il est connu.
+    if (c.tokens !== null && c.threshold) items.push({ key: 'ctx', name: `Contexte (${k(c.tokens)}/${k(c.threshold)} avant compactage)`, pct: (c.tokens / c.threshold) * 100 })
+    else if (c.percent !== null) items.push({ key: 'ctx', name: c.tokens === null ? 'Contexte' : `Contexte (${k(c.tokens)}/${k(c.window)})`, pct: c.percent })
     for (const l of c.limits) items.push({ key: l.kind, name: short(l.kind), pct: l.percentUsed })
     if (items.length === 0) return next(e)
 
