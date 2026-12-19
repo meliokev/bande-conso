@@ -10,9 +10,11 @@ test('les ronds et les % s’affichent sur chaque surface', async ($, on) => {
   }))
   for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
     const ui = await $.ui.mount({ plugin: 'bande-conso', component: 'AbovePrompt', surface, props: { hasSurvey: false } as never })
-    const t = await ui.find({ type: 'Text', text: /Semaine/ })
-    expect(t?.text).toBe('71% Semaine')
-    expect((await ui.find({ type: 'Text', text: /Contexte/ }))?.text).toBe('42% Contexte (84k/200k)')
+    expect((await ui.find({ type: 'Text', text: /^Semaine$/ }))?.text).toBe('Semaine')
+    expect((await ui.find({ type: 'Text', text: /^71/ }))?.text).toBe('71\u202f%')
+    expect((await ui.find({ type: 'Text', text: /^Contexte$/ }))?.text).toBe('Contexte')
+    expect((await ui.find({ type: 'Text', text: /^42/ }))?.text).toBe('42\u202f%')
+    expect((await ui.find({ type: 'Text', text: /84k/ }))?.text).toBe('84k / 200k')
     if (surface !== 'terminal') expect(await ui.find({ type: 'Svg' })).toBeTruthy()
     await ui.unmount()
   }
