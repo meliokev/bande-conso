@@ -65,6 +65,17 @@ export const register: Register = on => {
     return r
   })
 
+  // Une session lancée depuis l'iPhone n'affiche pas de panneau : on le
+  // rouvre quand l'app de bureau (ou le terminal, VS Code) se connecte.
+  on('session.attach', async ($, e, next) => {
+    const r = await next(e)
+    if (e.surface !== 'mobile') {
+      void $.ui.open({ id: PANE, title: TITRE, placement: 'widget' })
+      void mesurer($)
+    }
+    return r
+  })
+
   on('command.run', { command: 'contexte' }, async $ => {
     await $.ui.open({ id: PANE, title: TITRE })
     await mesurer($)
