@@ -1,5 +1,17 @@
 {
   "name": "bande-conso",
-  "owner": { "name": "meliokev" },
-  "plugins": [{ "name": "bande-conso", "source": "./" }]
+  "owner": {
+    "name": "meliokev"
+  },
+  "plugins": [
+    {
+      "name": "bande-conso",
+      "source": "./"
+    },
+    {
+      "name": "panneau-contexte",
+      "source": "./plugins/panneau-contexte",
+      "description": "Panneau d'activité avec la carte Contexte (% utilisé, tokens, barre colorée, détail par catégorie)."
+    }
+  ]
 }
