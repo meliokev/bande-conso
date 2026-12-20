@@ -59,8 +59,8 @@ export const register: Register = on => {
       name: 'contexte',
       description: 'Ouvrir le panneau Activité (carte Contexte)',
     })
-    // « widget » : posé dans la colonne de droite (session rail) de l'app de bureau.
-    void $.ui.open({ id: PANE, title: TITRE, placement: 'widget' })
+    // Ouvert en onglet du panneau latéral (l'app ne pose pas les widgets dans sa colonne).
+    void $.ui.open({ id: PANE, title: TITRE })
     void mesurer($)
     return r
   })
@@ -70,7 +70,7 @@ export const register: Register = on => {
   on('session.attach', async ($, e, next) => {
     const r = await next(e)
     if (e.surface !== 'mobile') {
-      void $.ui.open({ id: PANE, title: TITRE, placement: 'widget' })
+      void $.ui.open({ id: PANE, title: TITRE })
       void mesurer($)
     }
     return r
