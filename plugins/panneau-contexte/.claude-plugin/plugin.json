@@ -1,0 +1,10 @@
+{
+  "name": "panneau-contexte",
+  "version": "0.2.0",
+  "description": "Panneau d'activité avec la carte Contexte : % utilisé, tokens, barre colorée et détail par catégorie, comme /context.",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "meliokev"
+  },
+  "license": "MIT"
+}
