@@ -1,11 +1,15 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, SessionRateLimit } from 'claude-code'
 
-import type { Conso } from '../types'
+import type { Conso, Detail, Ligne } from '../types'
 
 const conso = atom({ plugin: 'bande-conso', key: 'conso' } as const, null)
 
 const PANE = 'conso'
+const detail = atom({ plugin: 'bande-conso', key: 'detail' } as const, null)
+
+const court = (n: number) => (n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${+(n / 1000).toFixed(1)}k` : `${Math.round(n)}`)
+const part = (n: number, max: number) => `${(max > 0 ? (n / max) * 100 : 0).toFixed(1).replace('.', ',')} %`
 
 const short = (kind: string) =>
   kind === 'five_hour' ? '5 h' : kind === 'seven_day' ? 'Semaine' : 'Limite'
@@ -24,6 +28,14 @@ async function refresh($: EngineInterface) {
     usd: u.cost?.usd ?? null,
   }
   await update($, conso, () => next)
+  // « summary » : estimation locale, sans appel réseau.
+  const b = (await $.session.usage({ breakdown: 'summary' })).context.breakdown
+  if (!b) return
+  const lignes: Ligne[] = b.categories
+    .filter(c => c.tokens > 0 || c.kind === 'free')
+    .map(c => ({ id: c.id ?? c.name, nom: c.name, tokens: c.tokens, couleur: c.color, genre: c.kind }))
+  const d: Detail = { utilises: b.totalTokens, max: b.rawMaxTokens, pourcent: b.percentage, lignes }
+  await update($, detail, () => d)
 }
 
 export const register: Register = on => {
@@ -63,27 +75,64 @@ export const register: Register = on => {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text } = $.ui.resolve(e)
     const c = await read($, conso)
-    const items: { key: string; name: string; pct: number }[] = []
-    if (c !== null) {
-      if (c.percent !== null) items.push({ key: 'ctx', name: c.tokens === null ? 'Contexte' : `Contexte (${k(c.tokens)}/${k(c.window)})`, pct: c.percent })
-      for (const l of c.limits) items.push({ key: l.kind, name: short(l.kind), pct: l.percentUsed })
-    }
-    if (items.length === 0) return <Text dimColor>Conso pas encore disponible.</Text>
+    const d = await read($, detail)
     const terminal = e.surface === 'terminal'
+    const fond = terminal ? 'userMessageBackground' : 'promptBorder'
+    const haut = terminal ? 1 : 0.3
+
+    const limites = (c?.limits ?? []).map(l => {
+      const p = Math.max(0, Math.min(100, Math.round(l.percentUsed)))
+      return (
+        <Box key={`q-${l.kind}`} flexDirection="column" gap="xs">
+          <Text>{p}% {short(l.kind)}</Text>
+          <Box width="100%" height={haut} backgroundColor={fond}>
+            <Box width={`${p}%`} height={haut} backgroundColor={tone(p)} />
+          </Box>
+        </Box>
+      )
+    })
+
+    if (!d) {
+      return (
+        <Box flexDirection="column" gap="md">
+          <Text dimColor>Contexte : mesure en cours…</Text>
+          {limites}
+        </Box>
+      )
+    }
+
+    const dans = d.lignes.filter(l => l.genre !== 'deferred')
+    const differes = d.lignes.filter(l => l.genre === 'deferred')
+    const ligne = (l: Ligne, avecPart: boolean) => (
+      <Box key={`l-${l.id}`} flexDirection="row" justifyContent="space-between" gap="sm">
+        <Box flexDirection="row" gap="sm">
+          <Text color={l.genre === 'free' ? 'inactive' : l.couleur}>■</Text>
+          <Text dimColor={l.genre !== 'used'}>{l.nom}</Text>
+        </Box>
+        <Box flexDirection="row" gap="md">
+          <Text dimColor>{court(l.tokens)}</Text>
+          <Text dimColor>{avecPart ? part(l.tokens, d.max) : '—'}</Text>
+        </Box>
+      </Box>
+    )
 
     return (
       <Box flexDirection="column" gap="md">
-        {items.map(it => {
-          const p = Math.max(0, Math.min(100, Math.round(it.pct)))
-          return (
-            <Box key={it.key} flexDirection="column" gap="xs">
-              <Text>{p}% {it.name}</Text>
-              <Box width="100%" height={terminal ? 1 : 0.3} backgroundColor={terminal ? 'userMessageBackground' : 'promptBorder'}>
-                <Box width={`${p}%`} height={terminal ? 1 : 0.3} backgroundColor={tone(p)} />
-              </Box>
-            </Box>
-          )
-        })}
+        <Box flexDirection="column" gap="sm">
+          <Text bold>Contexte</Text>
+          <Box flexDirection="row" justifyContent="space-between">
+            <Text bold>{Math.round(d.pourcent)} % utilisé</Text>
+            <Text dimColor>{court(d.utilises)} / {court(d.max)}</Text>
+          </Box>
+          <Box key="barre" flexDirection="row" width="100%" height={haut} backgroundColor={fond}>
+            {dans.filter(l => l.genre === 'used').map(l => (
+              <Box key={`b-${l.id}`} width={`${Math.max(0, Math.round((l.tokens / Math.max(1, d.max)) * 100))}%`} backgroundColor={l.couleur} />
+            ))}
+          </Box>
+          <Box flexDirection="column">{dans.map(l => ligne(l, true))}</Box>
+          {differes.length > 0 && <Box flexDirection="column">{differes.map(l => ligne(l, false))}</Box>}
+        </Box>
+        {limites}
       </Box>
     )
   })
