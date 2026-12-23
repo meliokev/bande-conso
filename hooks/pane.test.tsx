@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-test('les ronds et les % s’affichent sur chaque surface', async ($, on) => {
+test('le panneau Conso affiche les % sur chaque surface', async ($, on) => {
   on('state.get', () => ({
     value: {
       value: { tokens: 84000, window: 200000, percent: 42, usd: 0.1,
@@ -9,11 +9,10 @@ test('les ronds et les % s’affichent sur chaque surface', async ($, on) => {
     },
   }))
   for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
-    const ui = await $.ui.mount({ plugin: 'bande-conso', component: 'AbovePrompt', surface, props: { hasSurvey: false } as never })
-    const t = await ui.find({ type: 'Text', text: /Semaine/ })
-    expect(t?.text).toBe('71% Semaine')
+    const ui = await $.ui.mount({ plugin: 'bande-conso', component: 'Pane', requestId: 'conso', surface,
+      props: { title: 'Conso', isFocused: false, bodyColumns: 40, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} } })
+    expect((await ui.find({ type: 'Text', text: /Semaine/ }))?.text).toBe('71% Semaine')
     expect((await ui.find({ type: 'Text', text: /Contexte/ }))?.text).toBe('42% Contexte (84k/200k)')
-    if (surface !== 'terminal') expect(await ui.find({ type: 'Svg' })).toBeTruthy()
     await ui.unmount()
   }
 })
