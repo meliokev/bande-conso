@@ -1,1 +1,1 @@
-{ "name": "bande-conso", "version": "0.2.0", "description": "Panneau Conso à droite : contexte, quota 5 h / semaine en direct", "types": "./types/index.d.ts" }
+{ "name": "bande-conso", "version": "0.2.1", "description": "Bande au-dessus de la saisie et panneau Conso (/conso) : contexte, quota 5 h / semaine en direct", "types": "./types/index.d.ts" }
